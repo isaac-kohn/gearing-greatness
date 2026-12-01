@@ -72,7 +72,7 @@ export interface Gear {
   bwdBaseCurve: BaseCurve;
   fidelity: number;
   renderFidelity: number;
-  renderMode: "default" | "skeleton";
+  //renderMode: "default" | "skeleton";
   orientation: Orientation;
   // single conjugate partner, if any
   conjugate: Gear | null;
@@ -82,6 +82,7 @@ export interface Gear {
   // so axledistance is in pixel dimensions, and desiredAxleDistance is millimeters
   desiredAxleDistance: number;
   isConjugate: true | false;
+  renderMode: "default" | "hover" | "grab" | "conjugateGrabbed";
   setDirection: (angle: number) => void;
   setDirectionIndividually: (angle: number) => void;
   getDirection: () => number;

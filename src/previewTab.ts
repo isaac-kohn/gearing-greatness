@@ -15,13 +15,12 @@ export interface PreviewContainer {
   element: HTMLDivElement;
   tabs: PreviewTab[];
   setHoveredIndex: (index: number) => void;
-  getHoveredIndex: () => void;
+  getHoveredIndex: () => number;
   setSelectedIndex: (index: number) => void;
   getSelectedIndex: () => number;
   rerender: () => void;
   resize: (width: number, height: number) => void;
   checkMouseIntersection: (mousePosition: Vector2d) => void;
-  selectCurrent: () => void;
 }
 
 export const createPreviewContainer = (
@@ -55,10 +54,12 @@ export const createPreviewContainer = (
   previewTabs.forEach((tab, index) => {
     if (tab.isSelected) selectedIndex = index;
   });
-  let lazyRender = false;
   const getSelectedIndex = () => selectedIndex;
   const setSelectedIndex = (index: number) => {
+    const prevSelectedIndex = getSelectedIndex();
     selectedIndex = index;
+    previewTabs[prevSelectedIndex].isSelected = false;
+    previewTabs[selectedIndex].isSelected = true;
   };
   const getHoveredIndex = () => hoveredIndex;
   const setHoveredIndex = (index: number) => {
@@ -86,17 +87,6 @@ export const createPreviewContainer = (
         getHoveredIndex,
         setHoveredIndex,
       ),
-    selectCurrent: () => {
-      previewTabs.forEach((tab, index) => {
-        if (tab.isHovered) {
-          previewTabs.forEach((t) => {
-            t.isSelected = false;
-          });
-          tab.isSelected = true;
-          selectedIndex = index;
-        }
-      });
-    },
   };
 };
 

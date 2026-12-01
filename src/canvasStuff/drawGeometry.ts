@@ -189,24 +189,15 @@ const drawToothFlanks = (
   }
 };
 
-export const drawGear = (
-  context: CanvasRenderingContext2D,
-  gear: Gear,
-  //index: undefined | number = undefined,
-  style?: { drawTeeth?: boolean },
-) => {
-  const drawTeeth = style?.drawTeeth !== undefined ? style.drawTeeth : true;
-  const fidelity = gear.fidelity;
+export const drawGear = (context: CanvasRenderingContext2D, gear: Gear) => {
+  const drawTeeth =
+    gear.renderMode === "default" || gear.renderMode === "hover";
   const orientation = gear.orientation;
-  /*if (index !== undefined) {
-    index = Math.floor(index);
-    index = ((index % fidelity) + fidelity) % fidelity;
-  } else index = 0;*/
-  /*const direction =
-    gear.pitchCurve.fidelicDiscreteLoop.polarVectors[index].angle;*/
-  //gear.setDirection(direction);
   context.strokeStyle = "blue";
   context.lineWidth = 3;
+  if (gear.renderMode === "hover") {
+    context.lineWidth = 7;
+  }
   drawPolygonalLoop(
     context,
     gear.pitchCurve.renderedDiscreteLoop,
@@ -216,6 +207,10 @@ export const drawGear = (
   context.lineWidth = 1;
   context.strokeStyle = "#0ff";
   /*
+  if (index !== undefined) {
+    index = Math.floor(index);
+    index = ((index % fidelity) + fidelity) % fidelity;
+  } else index = 0;
   gear.pitchCurve.renderedDiscreteLoop.vertices.forEach((v0, i) => {
     const v1 = gear.fwdBaseCurve.renderedDiscreteLoop.vertices[i];
     context.beginPath();
@@ -264,44 +259,39 @@ export const drawSelectGear = (
   context: CanvasRenderingContext2D,
   gear: Gear,
   selectedUnfidelicIndex: number,
-  isGrabbed: boolean,
 ) => {
   const { pitchCurve } = gear;
-  if (isGrabbed) {
-    context.strokeStyle = "green";
-    context.lineWidth = 9;
-  } else {
-    context.strokeStyle = "blue";
-    context.lineWidth = 7;
-  }
-  drawPolygonalLoop(context, pitchCurve.renderedDiscreteLoop, gear.orientation);
-  if (isGrabbed) {
-    context.lineWidth = 3;
-    context.strokeStyle = "#0f0";
-    const vertices = pitchCurve.renderedDiscreteLoop.vertices;
-    const transformedVertices = vertices.map((v) =>
-      toWorld(v, gear.orientation),
-    );
-
-    let prevVertex = transformedVertices[selectedUnfidelicIndex];
+  context.strokeStyle = "green";
+  context.lineWidth = 9;
+  drawPolygonalLoop(
+    context,
+    pitchCurve.renderedDiscreteLoop,
+    gear.orientation,
+    { displayCenter: true },
+  );
+  context.lineWidth = 3;
+  context.strokeStyle = "#0f0";
+  const vertices = pitchCurve.renderedDiscreteLoop.vertices;
+  const transformedVertices = vertices.map((v) => toWorld(v, gear.orientation));
+  // white highlight gradient
+  let prevVertex = transformedVertices[selectedUnfidelicIndex];
+  context.moveTo(prevVertex.x, prevVertex.y);
+  const numVertices = transformedVertices.length;
+  for (let i = 0; i < numVertices; i++) {
+    const index = (selectedUnfidelicIndex + i + 1) % numVertices;
+    const indexDist = i < 0.5 * numVertices ? i : numVertices - i;
+    const opacity = 1 - indexDist / numVertices;
+    const alpha = Math.round(opacity * 255)
+      .toString(16)
+      .padStart(2, "0");
+    context.strokeStyle = `#ffffff${alpha}`;
+    const { x, y } = transformedVertices[index];
+    context.beginPath();
     context.moveTo(prevVertex.x, prevVertex.y);
-    const numVertices = transformedVertices.length;
-    for (let i = 0; i < numVertices; i++) {
-      const index = (selectedUnfidelicIndex + i + 1) % numVertices;
-      const indexDist = i < 0.5 * numVertices ? i : numVertices - i;
-      const opacity = 1 - indexDist / numVertices;
-      const alpha = Math.round(opacity * 255)
-        .toString(16)
-        .padStart(2, "0");
-      context.strokeStyle = `#ffffff${alpha}`;
-      const { x, y } = transformedVertices[index];
-      context.beginPath();
-      context.moveTo(prevVertex.x, prevVertex.y);
-      context.lineTo(x, y);
-      context.stroke();
-      context.closePath();
-      prevVertex = { x, y };
-    }
+    context.lineTo(x, y);
+    context.stroke();
+    context.closePath();
+    prevVertex = { x, y };
   }
 };
 

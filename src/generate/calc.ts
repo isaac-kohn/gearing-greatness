@@ -117,26 +117,29 @@ export const discretePolarArrayToPolarParameterization = (
 };
 
 export const normalizePolarParam = (
-  desiredMaxRadius: number,
+  desiredAverageRadius: number,
   polarParamaterization: PolarParamaterization,
 ): PolarParamaterization => {
   const { fn, domainMin, domainMax } = polarParamaterization;
   const fidelity = 50;
-  let maxRadius = 0;
+
+  let averageRadius = 0;
   for (
     let t = domainMin;
     t < domainMax;
     t += (domainMax - domainMin) / fidelity
   ) {
-    if (fn(t).mag > maxRadius) maxRadius = fn(t).mag;
+    averageRadius += fn(t).mag;
   }
+  averageRadius = averageRadius / fidelity;
+
   return {
     domainMin,
     domainMax,
     fn: (u) => {
       return {
         angle: fn(u).angle,
-        mag: (fn(u).mag * desiredMaxRadius) / maxRadius,
+        mag: (fn(u).mag * desiredAverageRadius) / averageRadius,
       };
     },
   };

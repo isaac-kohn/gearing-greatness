@@ -66,6 +66,7 @@ import {
 } from "./previewTab";
 import { previewTabs } from "./previewTabsDefined";
 import { scanlines } from "three/examples/jsm/tsl/display/CRT.js";
+import { createGearEditPanel } from "./gearEditPanel";
 
 interface AppUI {
   editModeButton: HTMLButtonElement;
@@ -147,6 +148,7 @@ const pitchEditFalloff = (t: number, radius: number, strength: number) => {
 };
 
 const toggleGearMode = (switchFromMode?: "edit" | "simulate") => {
+  APPSTATE.isDragging = false;
   if (switchFromMode !== undefined) {
     APPSTATE.gearMode = switchFromMode; // this is kind of evil, but idc lol i'm not using react rn
   }
@@ -332,33 +334,36 @@ const bootEventListeners = () => {
   });
   window.addEventListener("mousedown", (e) => {
     // pitch curve gallery window
-    APPSTATE.previewTabWindow?.checkMouseIntersection(
-      APPSTATE.mouseClientPosition,
-    );
-    APPSTATE.previewTabWindow?.selectCurrent();
-    APPSTATE.previewTabWindow?.rerender();
-    const selectedTabIndex = APPSTATE.previewTabWindow?.getSelectedIndex();
-
-    console.log(selectedTabIndex);
-    if (APPSTATE.previousTabIndex !== selectedTabIndex) {
+    if (APPSTATE.previewTabWindow !== undefined) {
+      console.log("poo");
+      APPSTATE.previewTabWindow.checkMouseIntersection(
+        APPSTATE.mouseClientPosition,
+      );
+      const hoveredIndex = APPSTATE.previewTabWindow.getHoveredIndex();
+      if (hoveredIndex >= 0) {
+        APPSTATE.previewTabWindow.setSelectedIndex(hoveredIndex);
+      }
+      APPSTATE.previewTabWindow.rerender();
+      const selectedTabIndex = APPSTATE.previewTabWindow.getSelectedIndex();
       if (
-        selectedTabIndex === undefined ||
-        APPSTATE.gearA === undefined ||
-        APPSTATE.previewTabWindow === undefined
-      )
-        return;
-      APPSTATE.previousTabIndex = selectedTabIndex;
-      APPSTATE.gearGenParams.polarParamaterization =
-        APPSTATE.previewTabWindow?.tabs[selectedTabIndex].polarParamaterization;
-      regenerateGears();
+        APPSTATE.previousTabIndex !== selectedTabIndex &&
+        APPSTATE.selectedGear === undefined
+      ) {
+        APPSTATE.previousTabIndex = selectedTabIndex;
+        APPSTATE.gearGenParams.polarParamaterization =
+          APPSTATE.previewTabWindow.tabs[
+            selectedTabIndex
+          ].polarParamaterization;
+        regenerateGears();
+      }
     }
     // gear window
     if (APPSTATE.gearMode === "edit") {
-      if (!APPSTATE.isDragging) {
-        if (APPSTATE.selectedGear !== undefined) {
-          APPSTATE.isDragging = true;
-        }
-      } else {
+      if (!APPSTATE.isDragging && APPSTATE.selectedGear !== undefined) {
+        APPSTATE.isDragging = true;
+        APPSTATE.gearA!.renderMode = "grab";
+        APPSTATE.gearB!.renderMode = "conjugateGrabbed";
+      } else if (APPSTATE.isDragging) {
         APPSTATE.isDragging = false;
         APPSTATE.gearsNeedRegen = true;
       }
@@ -378,7 +383,7 @@ const resizeAllUIForNewAspectRatio = () => {
   const curveGalleryWidth = 0.5 * windowHeight;
   previewTabWindow.resize(curveGalleryWidth, curveGalleryHeight);
   const gearCanvasWidth = windowWidth - curveGalleryWidth;
-  const gearCanvasHeight = windowHeight;
+  const gearCanvasHeight = (windowHeight * 3) / 4;
   resizeGearCanvas(gearCanvasWidth, gearCanvasHeight);
 };
 
@@ -415,11 +420,13 @@ const resizeGearCanvas = (w: number, h: number) => {
 };
 
 const bootHTMLCanvases = () => {
+  const leftPanel = document.createElement("div");
   const canvas = document.createElement("canvas");
   canvas.id = "main-canvas";
   canvas.style.border = "solid lightgrey";
   canvas.style.boxSizing = "border-box";
-  document.body.append(canvas);
+  leftPanel.append(canvas);
+  document.body.append(leftPanel);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not get 2D context");
   APPSTATE.canvas = canvas;
@@ -434,6 +441,16 @@ const bootHTMLCanvases = () => {
   APPSTATE.previewTabWindow = previewContainer;
   resizeAllUIForNewAspectRatio();
   previewContainer.rerender();
+
+  const gearEditPanel = createGearEditPanel();
+  gearEditPanel.setApplyButtonFunction(() => {
+    const gearGenParams = APPSTATE.gearGenParams;
+    gearGenParams.numTeeth = gearEditPanel.getToothCount();
+    gearGenParams.pressureAngle =
+      (gearEditPanel.getPressureAngle() * Math.PI) / 180;
+    regenerateGears();
+  });
+  leftPanel.append(gearEditPanel.rootElement);
 
   /*const threeCanvas = createThreeWindow();
   document.body.append(threeCanvas.element);
@@ -454,7 +471,6 @@ const bootUI = () => {
   const { editModeButton, simulateModeButton } = APPSTATE.UI;
   editModeButton.textContent = "edit";
   simulateModeButton.textContent = "simulate";
-  APPSTATE.isDragging = true;
   editModeButton.onclick = () => toggleGearMode("simulate");
   simulateModeButton.onclick = () => toggleGearMode("edit");
   const modeToggleDiv = document.createElement("div");
@@ -465,7 +481,6 @@ const bootUI = () => {
   modeToggleHint.textContent = "Press tab to toggle modes";
   modeToggleDiv.append(editModeButton, simulateModeButton, modeToggleHint);
   document.body.append(modeToggleDiv);
-
   // pitch curve box below:
   //const pitchCurveInput = APPSTATE.UI.pitchCurveInput;
   //document.body.append(pitchCurveInput.element);
@@ -706,7 +721,9 @@ const drawEditMode = (timeMs: number) => {
   context.scale(scaleFactor, scaleFactor);*/
   // clear canvas by drawing a big rect over everything
   context.fillStyle = "#eee";
-  context.fillRect(-canvas?.width / 2, -HEIGHT / 2, WIDTH, HEIGHT);
+  const bgW = WIDTH * 10;
+  const bgH = HEIGHT * 10;
+  context.fillRect(-bgW / 2, -bgH / 2, bgW, bgH);
 
   context.strokeStyle = "#000";
   context.lineWidth = 2;
@@ -718,25 +735,17 @@ const drawEditMode = (timeMs: number) => {
   } else {
     listenForLoopIntersection(APPSTATE.mouseClientPosition);
   }
-  drawGear(context, APPSTATE.gearA, { drawTeeth: !APPSTATE.isDragging });
-  drawGear(context, APPSTATE.gearB, { drawTeeth: !APPSTATE.isDragging });
-  if (APPSTATE.selectedGear) {
-    drawSelectGear(
-      context,
-      APPSTATE.selectedGear,
-      APPSTATE.selectedIndex!,
-      APPSTATE.isDragging,
-    );
+  if (APPSTATE.selectedGear !== undefined) APPSTATE.gearA.renderMode = "hover";
+  else {
+    APPSTATE.gearA.renderMode = "default";
+    APPSTATE.gearB.renderMode = "default";
   }
-  const result = APPSTATE.UI.pitchCurveInput.getFunction();
-
-  /*if (!result.success) {
-    console.error(result.error);
+  if (APPSTATE.isDragging && APPSTATE.selectedGear !== undefined) {
+    drawSelectGear(context, APPSTATE.selectedGear, APPSTATE.selectedIndex!);
   } else {
-    const pitchRadius = result.fn(Math.PI / 4);
-
-    console.log(pitchRadius);
-  }*/
+    drawGear(context, APPSTATE.gearA);
+  }
+  drawGear(context, APPSTATE.gearB);
 };
 
 function draw(timeMs: number) {
