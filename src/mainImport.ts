@@ -67,12 +67,9 @@ import {
 import { previewTabs } from "./previewTabsDefined";
 import { scanlines } from "three/examples/jsm/tsl/display/CRT.js";
 import { createGearEditPanel } from "./gearEditPanel";
-
-interface AppUI {
-  editModeButton: HTMLButtonElement;
-  simulateModeButton: HTMLButtonElement;
-  pitchCurveInput: PitchCurveInput;
-}
+import { createModeSwitchPanel, type ModeSwitchPanel } from "./modeSwitchPanel";
+import { error } from "three";
+import { createExportEditPanel } from "./exportEditPanel";
 
 interface GearGenParams {
   polarParamaterization: PolarParamaterization;
@@ -86,7 +83,6 @@ interface GearGenParams {
 }
 
 export interface AppState {
-  gearMode: "edit" | "simulate";
   isDragging: boolean;
   gearsNeedRegen: boolean;
   isCanvasLooping: boolean;
@@ -96,6 +92,7 @@ export interface AppState {
   context?: CanvasRenderingContext2D;
   previewTabWindow?: PreviewContainer;
   previousTabIndex?: number;
+  modeSwitchPanel: ModeSwitchPanel;
   gearGenParams: GearGenParams;
   gearA?: Gear;
   gearB?: Gear;
@@ -109,26 +106,28 @@ export interface AppState {
   originalConjugateDistance?: number;
   polygonGearA?: PolygonWithHoles;
   polygonGearB?: PolygonWithHoles;
-  UI: AppUI;
+  mainModeDiv: HTMLDivElement;
+  //UI: AppUI;
 }
 
 export let APPSTATE: AppState = {
-  gearMode: "simulate",
+  //gearMode: "simulate",
   isDragging: false,
   gearsNeedRegen: false,
   isCanvasLooping: false,
   selectedGearForcedAngle: 0,
   mouseClientPosition: { x: 0, y: 0 },
-  UI: {
+  /*UI: {
     editModeButton: document.createElement("button"),
     simulateModeButton: document.createElement("button"),
     pitchCurveInput: createPitchCurveInput(),
-  },
+  },*/
+  modeSwitchPanel: createModeSwitchPanel(),
   gearGenParams: {
     desiredAxleDistance: 4 * STUDWIDTH,
-    numTeeth: 30,
+    numTeeth: 35,
     normalizeSize: 300,
-    pressureAngle: (25 * Math.PI) / 180,
+    pressureAngle: (30 * Math.PI) / 180,
     polarParamaterization: {
       fn: (u) => {
         return { mag: 100, angle: u };
@@ -139,6 +138,7 @@ export let APPSTATE: AppState = {
     fidelity: 4000,
     renderFidelity: 400,
   },
+  mainModeDiv: document.createElement("div"),
 };
 
 const pitchEditFalloff = (t: number, radius: number, strength: number) => {
@@ -147,27 +147,13 @@ const pitchEditFalloff = (t: number, radius: number, strength: number) => {
   return 0;
 };
 
-const toggleGearMode = (switchFromMode?: "edit" | "simulate") => {
+const toggleGearMode = () => {
   APPSTATE.isDragging = false;
-  if (switchFromMode !== undefined) {
-    APPSTATE.gearMode = switchFromMode; // this is kind of evil, but idc lol i'm not using react rn
-  }
-  const updateButtonUI = (
-    activeBtn: HTMLButtonElement,
-    inactiveBtn: HTMLButtonElement,
-  ) => {
-    activeBtn.style.color = "white";
-    activeBtn.style.background = "blue";
-    inactiveBtn.style.color = "black";
-    inactiveBtn.style.background = "white";
-  };
-  if (APPSTATE.gearMode === "edit") {
-    APPSTATE.gearMode = "simulate";
-    updateButtonUI(APPSTATE.UI.simulateModeButton, APPSTATE.UI.editModeButton);
-  } else {
-    APPSTATE.gearMode = "edit";
-    updateButtonUI(APPSTATE.UI.editModeButton, APPSTATE.UI.simulateModeButton);
-  }
+  const { modeSwitchPanel } = APPSTATE;
+  if (modeSwitchPanel.getGearMode() === "edit")
+    modeSwitchPanel.setGearMode("simulate");
+  else if (modeSwitchPanel.getGearMode() === "simulate")
+    modeSwitchPanel.setGearMode("edit");
 };
 
 const clientPositionToCanvasPosition = (clientPosition: Vector2d): Vector2d => {
@@ -358,7 +344,7 @@ const bootEventListeners = () => {
       }
     }
     // gear window
-    if (APPSTATE.gearMode === "edit") {
+    if (APPSTATE.modeSwitchPanel.getGearMode() === "edit") {
       if (!APPSTATE.isDragging && APPSTATE.selectedGear !== undefined) {
         APPSTATE.isDragging = true;
         APPSTATE.gearA!.renderMode = "grab";
@@ -372,9 +358,13 @@ const bootEventListeners = () => {
 };
 
 const resizeAllUIForNewAspectRatio = () => {
-  const { previewTabWindow } = APPSTATE;
+  const { previewTabWindow, threeCanvas } = APPSTATE;
   if (!previewTabWindow) {
     console.error("pitch curve gallery PreviewContainer not defined");
+    return;
+  }
+  if (!threeCanvas) {
+    console.error("three canvas not defined");
     return;
   }
   const windowWidth = window.innerWidth;
@@ -385,6 +375,7 @@ const resizeAllUIForNewAspectRatio = () => {
   const gearCanvasWidth = windowWidth - curveGalleryWidth;
   const gearCanvasHeight = (windowHeight * 3) / 4;
   resizeGearCanvas(gearCanvasWidth, gearCanvasHeight);
+  threeCanvas.resize(windowWidth, windowHeight);
 };
 
 const resizeGearCanvas = (w: number, h: number) => {
@@ -420,13 +411,15 @@ const resizeGearCanvas = (w: number, h: number) => {
 };
 
 const bootHTMLCanvases = () => {
+  const { mainModeDiv } = APPSTATE;
+  document.body.append(mainModeDiv);
   const leftPanel = document.createElement("div");
   const canvas = document.createElement("canvas");
   canvas.id = "main-canvas";
   canvas.style.border = "solid lightgrey";
   canvas.style.boxSizing = "border-box";
   leftPanel.append(canvas);
-  document.body.append(leftPanel);
+  mainModeDiv.append(leftPanel);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not get 2D context");
   APPSTATE.canvas = canvas;
@@ -434,12 +427,13 @@ const bootHTMLCanvases = () => {
   // boot preview tabs
   const previewContainer = createPreviewContainer(previewTabs);
   previewContainer.element.id = "pitch-curve-gallery-div";
-  document.body.append(previewContainer.element);
+  mainModeDiv.append(previewContainer.element);
+  mainModeDiv.style.display = "flex";
   //const previewHeight = window.innerHeight * 0.3;
   //previewContainer.resize(previewHeight / 2, previewHeight);
 
   APPSTATE.previewTabWindow = previewContainer;
-  resizeAllUIForNewAspectRatio();
+
   previewContainer.rerender();
 
   const gearEditPanel = createGearEditPanel();
@@ -452,35 +446,48 @@ const bootHTMLCanvases = () => {
   });
   leftPanel.append(gearEditPanel.rootElement);
 
-  /*const threeCanvas = createThreeWindow();
-  document.body.append(threeCanvas.element);
-  //threeCanvas.style.display = "none";
+  const { modeSwitchPanel } = APPSTATE;
+  document.body.append(modeSwitchPanel.root);
+  modeSwitchPanel.bindResizeObserver(leftPanel);
+  modeSwitchPanel.root.style.zIndex = "1";
+
+  //mainModeDiv.style.display = "none";
+
+  const threeCanvas = createThreeWindow();
+  const exportModeDiv = document.createElement("div");
+  document.body.append(exportModeDiv);
+  exportModeDiv.append(threeCanvas.element);
+  threeCanvas.element.style.display = "none";
   APPSTATE.threeCanvas = threeCanvas;
+  // Make the container fill the viewport
+  threeCanvas.element.style.position = "fixed"; // or "absolute"
+  threeCanvas.element.style.top = "0";
+  threeCanvas.element.style.left = "0";
+  threeCanvas.element.style.width = "100vw";
+  threeCanvas.element.style.height = "100vh";
 
-  const downloadButton = document.createElement("button");
-  downloadButton.textContent = "Download STL";
-
-  downloadButton.addEventListener("click", () => {
-    threeCanvas.downloadSTL();
+  threeCanvas.setRenderLoopMediator(() => {
+    const continueLoop = modeSwitchPanel.getGearMode() === "export";
+    if (!continueLoop) {
+      threeCanvas.element.style.display = "none";
+      mainModeDiv.style.display = "flex";
+      resizeAllUIForNewAspectRatio();
+      requestAnimationFrame(animate); // restart the main animation loop
+    }
+    return continueLoop;
   });
 
-  document.body.append(downloadButton);*/
+  modeSwitchPanel.bindResizeObserver(threeCanvas.element);
+
+  const exportEditPanel = createExportEditPanel(threeCanvas);
+  exportEditPanel.root.style.position = "absolute";
+
+  exportModeDiv.append(exportEditPanel.root);
+
+  resizeAllUIForNewAspectRatio();
 };
 
 const bootUI = () => {
-  const { editModeButton, simulateModeButton } = APPSTATE.UI;
-  editModeButton.textContent = "edit";
-  simulateModeButton.textContent = "simulate";
-  editModeButton.onclick = () => toggleGearMode("simulate");
-  simulateModeButton.onclick = () => toggleGearMode("edit");
-  const modeToggleDiv = document.createElement("div");
-  modeToggleDiv.style.position = "absolute";
-  modeToggleDiv.style.top = "30px";
-  modeToggleDiv.style.left = "30px";
-  const modeToggleHint = document.createElement("p");
-  modeToggleHint.textContent = "Press tab to toggle modes";
-  modeToggleDiv.append(editModeButton, simulateModeButton, modeToggleHint);
-  document.body.append(modeToggleDiv);
   // pitch curve box below:
   //const pitchCurveInput = APPSTATE.UI.pitchCurveInput;
   //document.body.append(pitchCurveInput.element);
@@ -520,9 +527,9 @@ const bootGears = () => {
     APPSTATE.polygonGearA,
     //[APPSTATE.gearA.centerBore],
     10,
-  );*/
-  //APPSTATE.threeCanvas!.addPolygon(APPSTATE.polygonGearB, 10);
-  toggleGearMode("edit");
+  );
+  APPSTATE.threeCanvas!.addPolygon(APPSTATE.polygonGearB, 10);*/
+  //toggleGearMode("edit");
   //cancelDragOperation();
 };
 
@@ -749,9 +756,10 @@ const drawEditMode = (timeMs: number) => {
 };
 
 function draw(timeMs: number) {
-  if (APPSTATE.gearMode === "simulate") {
+  const gearMode = APPSTATE.modeSwitchPanel.getGearMode();
+  if (gearMode === "simulate") {
     drawSimulateMode(timeMs);
-  } else {
+  } else if (gearMode === "edit") {
     drawEditMode(timeMs);
   }
 }
@@ -759,11 +767,30 @@ function draw(timeMs: number) {
 // runs ~60fps
 
 function animate(timeMs: number) {
-  draw(timeMs);
-  requestAnimationFrame(animate);
-  /*if (APPSTATE.gearMode === "simulate" || APPSTATE.isDragging) {
+  const {
+    modeSwitchPanel,
+    mainModeDiv,
+    threeCanvas,
+    polygonGearA,
+    polygonGearB,
+    gearA,
+    gearB,
+  } = APPSTATE;
+  if (!threeCanvas) throw error("no three canvas");
+  if (!polygonGearA || !polygonGearB || !gearA || !gearB)
+    throw error("gear missing");
+  const gearMode = modeSwitchPanel.getGearMode();
+  if (gearMode === "edit" || gearMode === "simulate") {
+    draw(timeMs);
     requestAnimationFrame(animate);
-  } else APPSTATE.isCanvasLooping = false;*/
+  } else {
+    mainModeDiv.style.display = "none";
+    const posA = gearA.getCenter();
+    const posB = gearB.getCenter();
+    threeCanvas.addPolygon(polygonGearA, 100, posA, 0x14b8a6);
+    threeCanvas.addPolygon(polygonGearB, 100, posB);
+    threeCanvas.startRenderLoop();
+  }
 }
 
 requestAnimationFrame(animate);

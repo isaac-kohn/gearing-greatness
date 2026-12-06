@@ -1,4 +1,14 @@
-import { Scene, PerspectiveCamera, WebGLRenderer } from "three";
+import {
+  Scene,
+  PerspectiveCamera,
+  WebGLRenderer,
+  DirectionalLight,
+  AmbientLight,
+  MeshStandardMaterial,
+  type ColorRepresentation,
+  Mesh,
+} from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 
 import { polygonToExtrudedMesh, type PolygonWithHoles } from "./compileGear";
@@ -6,35 +16,105 @@ import type { Vector2d } from "../generate/vector";
 
 export interface ThreeWindow {
   element: HTMLDivElement;
-  addPolygon: (polygonWithHoles: PolygonWithHoles, height: number) => void;
-  downloadSTL: () => void;
+  addPolygon: (
+    polygonWithHoles: PolygonWithHoles,
+    height: number,
+    position: Vector2d,
+    color?: ColorRepresentation,
+  ) => void;
+  downloadSTL: (index?: number) => void;
+  resize: (w: number, h: number) => void;
+  setRenderLoopMediator: (mediator: () => boolean) => void;
+  startRenderLoop: () => void;
+  clearMeshes: () => void;
 }
 
 export function createThreeWindow(): ThreeWindow {
+  let loopMediator = () => true;
   const element = document.createElement("div");
 
   const scene = new Scene();
 
-  const camera = new PerspectiveCamera(75, 1, 0.1, 1000);
-  camera.position.z = 500;
+  const baseDistance = 1000;
+  const camera = new PerspectiveCamera(75, 600 / 400, 0.1, 5000);
+  camera.position.set(0, 0, baseDistance);
 
-  const renderer = new WebGLRenderer();
+  const renderer = new WebGLRenderer({ antialias: true });
   renderer.setSize(600, 400);
   element.appendChild(renderer.domElement);
 
-  function addPolygon(polygonWithHoles: PolygonWithHoles, height: number) {
+  // Lighting Setup
+  const ambientLight = new AmbientLight(0xffffff, 0.5);
+  scene.add(ambientLight);
+
+  // Front-top-right key light
+  const frontLight = new DirectionalLight(0xffffff, 1.5);
+  frontLight.position.set(500, 500, 1000);
+  scene.add(frontLight);
+
+  // Back-bottom-left fill light (so the back of the gear isn't dark when spun around)
+  const backLight = new DirectionalLight(0xffffff, 0.8);
+  backLight.position.set(-500, -500, -1000);
+  scene.add(backLight);
+
+  // Camera & Controls
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0, 0);
+  controls.enablePan = false;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.minDistance = baseDistance * 0.7; // 700
+  controls.maxDistance = baseDistance * 1.3; // 1300
+
+  const meshes: Mesh[] = [];
+  function addPolygon(
+    polygonWithHoles: PolygonWithHoles,
+    height: number,
+    position: Vector2d,
+    color: ColorRepresentation = 0x3b82f6,
+  ) {
     const mesh = polygonToExtrudedMesh(polygonWithHoles, height);
+    meshes.push(mesh);
+    const { x, y } = position;
+    mesh.position.set(x, y, 0);
     scene.add(mesh);
+    // Apply shaded material with customizable color
+    mesh.material = new MeshStandardMaterial({
+      color,
+      roughness: 0.35,
+      metalness: 0.25,
+    });
   }
+
+  const clearMeshes = () => {
+    for (const mesh of meshes) {
+      scene.remove(mesh);
+      mesh.geometry.dispose();
+      if (Array.isArray(mesh.material)) {
+        mesh.material.forEach((m) => m.dispose());
+      } else {
+        mesh.material.dispose();
+      }
+    }
+    meshes.length = 0; // empties array
+  };
 
   function animate() {
-    requestAnimationFrame(animate);
-    renderer.render(scene, camera);
+    if (loopMediator()) {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    } else {
+      clearMeshes();
+    }
   }
 
-  function downloadSTL() {
+  function downloadSTL(index?: number) {
     const exporter = new STLExporter();
-    const stl = exporter.parse(scene);
+    const stl =
+      index != undefined && index < meshes.length
+        ? exporter.parse(meshes[index])
+        : exporter.parse(scene);
     const blob = new Blob([stl], {
       type: "application/sla",
     });
@@ -48,11 +128,27 @@ export function createThreeWindow(): ThreeWindow {
     URL.revokeObjectURL(url);
   }
 
-  animate();
+  const resize = (w: number, h: number) => {
+    // 1. Update camera aspect ratio (assuming a PerspectiveCamera)
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    // 2. Resize the WebGLRenderer and handle high-DPI (Retina) screens
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  };
 
   return {
     element,
     addPolygon,
     downloadSTL,
+    resize,
+    setRenderLoopMediator: (mediator) => {
+      loopMediator = mediator;
+    },
+    startRenderLoop: () => {
+      element.style.display = "block";
+      animate();
+    },
+    clearMeshes,
   };
 }

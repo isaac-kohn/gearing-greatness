@@ -40,7 +40,14 @@ export const compileGearToPolygon = (gear: Gear): PolygonWithHoles => {
   // so this here is just pixels -> mm conversion
   const resize = (vertices: Vector2d[]) =>
     vertices.map((v) => scale(v, gear.desiredAxleDistance / gear.axleDistance));
-  return { polygon, holes: gear.holes };
+  if (!gear.isConjugate) {
+    return { polygon, holes: gear.holes };
+  }
+  const reversedForSomeReasonHoles: Vector2d[][] = [];
+  gear.holes.forEach((hole) => {
+    reversedForSomeReasonHoles.push(hole.reverse());
+  });
+  return { polygon, holes: reversedForSomeReasonHoles };
   return { polygon: resize(polygon), holes: gear.holes.map(resize) }; //.map((v) => scale(v, 56 / gear.axleDistance));
 };
 
