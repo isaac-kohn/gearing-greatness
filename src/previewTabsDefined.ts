@@ -2,7 +2,7 @@ import { CreatePreviewTab } from "./previewTab";
 
 const tab6 = CreatePreviewTab("Star", {
   fn: (u) => {
-    return { angle: u, mag: 100 - 20 * Math.sin(5 * u) };
+    return { angle: u, mag: 100 - 15 * Math.sin(5 * u) };
   },
   domainMax: 2 * Math.PI,
   domainMin: 0,
@@ -51,7 +51,7 @@ const tab7 = CreatePreviewTab("Peanut", {
 });
 const tab8 = CreatePreviewTab("Ninja", {
   fn: (u) => {
-    return { angle: u, mag: 100 - 30 * Math.cos(4 * u) };
+    return { angle: u, mag: 100 - 23 * Math.cos(4 * u) };
   },
   domainMax: 2 * Math.PI,
   domainMin: 0,

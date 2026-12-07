@@ -158,7 +158,7 @@ export const createGearEditPanel = (): GearEditPanel => {
   const pressureAngleInput = createNumberInput(
     "Pressure Angle: ",
     pressureAngle,
-    0,
+    15,
     45,
     false,
     "°",
