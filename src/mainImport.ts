@@ -69,7 +69,7 @@ import { scanlines } from "three/examples/jsm/tsl/display/CRT.js";
 import { createGearEditPanel } from "./gearEditPanel";
 import { createModeSwitchPanel, type ModeSwitchPanel } from "./modeSwitchPanel";
 import { error } from "three";
-import { createExportEditPanel } from "./exportEditPanel";
+import { createExportEditPanel, type ExportEditPanel } from "./exportEditPanel";
 
 interface GearGenParams {
   polarParamaterization: PolarParamaterization;
@@ -107,6 +107,7 @@ export interface AppState {
   polygonGearA?: PolygonWithHoles;
   polygonGearB?: PolygonWithHoles;
   mainModeDiv: HTMLDivElement;
+  exportEditPanel?: ExportEditPanel;
   //UI: AppUI;
 }
 
@@ -358,13 +359,17 @@ const bootEventListeners = () => {
 };
 
 const resizeAllUIForNewAspectRatio = () => {
-  const { previewTabWindow, threeCanvas } = APPSTATE;
+  const { previewTabWindow, threeCanvas, exportEditPanel } = APPSTATE;
   if (!previewTabWindow) {
     console.error("pitch curve gallery PreviewContainer not defined");
     return;
   }
   if (!threeCanvas) {
     console.error("three canvas not defined");
+    return;
+  }
+  if (!exportEditPanel) {
+    console.error("export edit panel not defined");
     return;
   }
   const windowWidth = window.innerWidth;
@@ -375,7 +380,10 @@ const resizeAllUIForNewAspectRatio = () => {
   const gearCanvasWidth = windowWidth - curveGalleryWidth;
   const gearCanvasHeight = (windowHeight * 3) / 4;
   resizeGearCanvas(gearCanvasWidth, gearCanvasHeight);
-  threeCanvas.resize(windowWidth, windowHeight);
+  const threeCanvasWidth = windowWidth * 0.75;
+  const threeeCanvasHeight = windowHeight;
+  threeCanvas.resize(threeCanvasWidth, threeeCanvasHeight);
+  exportEditPanel.resize(windowWidth - threeCanvasWidth, windowHeight);
 };
 
 const resizeGearCanvas = (w: number, h: number) => {
@@ -454,17 +462,10 @@ const bootHTMLCanvases = () => {
   //mainModeDiv.style.display = "none";
 
   const threeCanvas = createThreeWindow();
-  const exportModeDiv = document.createElement("div");
-  document.body.append(exportModeDiv);
-  exportModeDiv.append(threeCanvas.element);
   threeCanvas.element.style.display = "none";
   APPSTATE.threeCanvas = threeCanvas;
-  // Make the container fill the viewport
-  threeCanvas.element.style.position = "fixed"; // or "absolute"
   threeCanvas.element.style.top = "0";
   threeCanvas.element.style.left = "0";
-  threeCanvas.element.style.width = "100vw";
-  threeCanvas.element.style.height = "100vh";
 
   threeCanvas.setRenderLoopMediator(() => {
     const continueLoop = modeSwitchPanel.getGearMode() === "export";
@@ -480,8 +481,13 @@ const bootHTMLCanvases = () => {
   modeSwitchPanel.bindResizeObserver(threeCanvas.element);
 
   const exportEditPanel = createExportEditPanel(threeCanvas);
-  exportEditPanel.root.style.position = "absolute";
-
+  APPSTATE.exportEditPanel = exportEditPanel;
+  //exportEditPanel.root.style.position = "absolute";
+  //exportEditPanel.root.style.zIndex = "1";
+  const exportModeDiv = document.createElement("div");
+  exportModeDiv.style.display = "flex";
+  document.body.append(exportModeDiv);
+  exportModeDiv.append(threeCanvas.element);
   exportModeDiv.append(exportEditPanel.root);
 
   resizeAllUIForNewAspectRatio();

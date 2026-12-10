@@ -17,7 +17,7 @@ export const createModeSwitchPanel = (): ModeSwitchPanel => {
   let gearMode: GearMode = "simulate";
   editModeButton.textContent = "edit";
   simulateModeButton.textContent = "2d simulate";
-  exportModeButton.textContent = "export";
+  exportModeButton.textContent = "3d export";
   exportModeButton.style.marginLeft = "auto";
   root.style.position = "absolute";
   root.style.top = `${trickyPadding}px`;

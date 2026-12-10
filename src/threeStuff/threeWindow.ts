@@ -135,6 +135,9 @@ export function createThreeWindow(): ThreeWindow {
     // 2. Resize the WebGLRenderer and handle high-DPI (Retina) screens
     renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // make the root element have this size info
+    element.style.width = `${w}`;
+    element.style.height = `${h}`;
   };
 
   return {
