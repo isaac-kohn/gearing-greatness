@@ -68,7 +68,7 @@ import { previewTabs } from "./previewTabsDefined";
 import { scanlines } from "three/examples/jsm/tsl/display/CRT.js";
 import { createGearEditPanel } from "./gearEditPanel";
 import { createModeSwitchPanel, type ModeSwitchPanel } from "./modeSwitchPanel";
-import { error } from "three";
+import { error, Vector3 } from "three";
 import { createExportEditPanel, type ExportEditPanel } from "./exportEditPanel";
 
 interface GearGenParams {
@@ -467,9 +467,24 @@ const bootHTMLCanvases = () => {
   threeCanvas.element.style.top = "0";
   threeCanvas.element.style.left = "0";
 
-  threeCanvas.setRenderLoopMediator(() => {
+  threeCanvas.setRenderLoopMediator((timeMs) => {
     const continueLoop = modeSwitchPanel.getGearMode() === "export";
-    if (!continueLoop) {
+    if (continueLoop) {
+      const timeSeconds = timeMs ? timeMs / 1000 : 0;
+      if (!APPSTATE.gearA || !APPSTATE.gearB)
+        throw Error("gears not defined problem");
+      APPSTATE.selectedGearForcedAngle = timeSeconds * 0.3; // disturbing, but fuck it at this point
+      APPSTATE.gearA.setDirection(APPSTATE.selectedGearForcedAngle);
+      const zAxis: Vector3 = new Vector3(0, 0, 1);
+      threeCanvas.meshes[0].setRotationFromAxisAngle(
+        zAxis,
+        APPSTATE.gearA.orientation.rotation,
+      );
+      threeCanvas.meshes[1].setRotationFromAxisAngle(
+        zAxis,
+        APPSTATE.gearB.orientation.rotation,
+      );
+    } else {
       threeCanvas.element.style.display = "none";
       mainModeDiv.style.display = "flex";
       resizeAllUIForNewAspectRatio();

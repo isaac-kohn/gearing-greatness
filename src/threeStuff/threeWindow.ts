@@ -24,13 +24,14 @@ export interface ThreeWindow {
   ) => void;
   downloadSTL: (index?: number) => void;
   resize: (w: number, h: number) => void;
-  setRenderLoopMediator: (mediator: () => boolean) => void;
+  setRenderLoopMediator: (mediator: (timeMs?: number) => boolean) => void;
   startRenderLoop: () => void;
+  meshes: Mesh[];
   clearMeshes: () => void;
 }
 
 export function createThreeWindow(): ThreeWindow {
-  let loopMediator = () => true;
+  let loopMediator = (timeMs: number = 0) => true;
   const element = document.createElement("div");
 
   const scene = new Scene();
@@ -99,8 +100,8 @@ export function createThreeWindow(): ThreeWindow {
     meshes.length = 0; // empties array
   };
 
-  function animate() {
-    if (loopMediator()) {
+  function animate(timeMs: number) {
+    if (loopMediator(timeMs)) {
       requestAnimationFrame(animate);
       controls.update();
       renderer.render(scene, camera);
@@ -150,8 +151,9 @@ export function createThreeWindow(): ThreeWindow {
     },
     startRenderLoop: () => {
       element.style.display = "block";
-      animate();
+      animate(0);
     },
+    meshes,
     clearMeshes,
   };
 }
