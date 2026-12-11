@@ -18,6 +18,7 @@ export interface ThreeWindow {
   element: HTMLDivElement;
   addPolygon: (
     polygonWithHoles: PolygonWithHoles,
+    scaleFactor: number,
     height: number,
     position: Vector2d,
     color?: ColorRepresentation,
@@ -36,7 +37,7 @@ export function createThreeWindow(): ThreeWindow {
 
   const scene = new Scene();
 
-  const baseDistance = 1000;
+  const baseDistance = 50;
   const camera = new PerspectiveCamera(75, 600 / 400, 0.1, 5000);
   camera.position.set(0, 0, baseDistance);
 
@@ -70,11 +71,12 @@ export function createThreeWindow(): ThreeWindow {
   const meshes: Mesh[] = [];
   function addPolygon(
     polygonWithHoles: PolygonWithHoles,
+    scaleFactor: number,
     height: number,
     position: Vector2d,
     color: ColorRepresentation = 0x3b82f6,
   ) {
-    const mesh = polygonToExtrudedMesh(polygonWithHoles, height);
+    const mesh = polygonToExtrudedMesh(polygonWithHoles, scaleFactor, height);
     meshes.push(mesh);
     const { x, y } = position;
     mesh.position.set(x, y, 0);

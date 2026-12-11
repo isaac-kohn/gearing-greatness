@@ -806,10 +806,11 @@ function animate(timeMs: number) {
     requestAnimationFrame(animate);
   } else {
     mainModeDiv.style.display = "none";
-    const posA = gearA.getCenter();
-    const posB = gearB.getCenter();
-    threeCanvas.addPolygon(polygonGearA, 100, posA, 0x14b8a6);
-    threeCanvas.addPolygon(polygonGearB, 100, posB);
+    const scaleFactor = gearA.desiredAxleDistance / gearA.axleDistance;
+    const posA = scale(gearA.getCenter(), scaleFactor);
+    const posB = scale(gearB.getCenter(), scaleFactor);
+    threeCanvas.addPolygon(polygonGearA, scaleFactor, 10, posA, 0x14b8a6);
+    threeCanvas.addPolygon(polygonGearB, scaleFactor, 10, posB);
     threeCanvas.startRenderLoop();
   }
 }

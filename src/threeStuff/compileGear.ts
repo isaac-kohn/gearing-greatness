@@ -42,12 +42,17 @@ export const compileGearToPolygon = (gear: Gear): PolygonWithHoles => {
     vertices.map((v) => scale(v, gear.desiredAxleDistance / gear.axleDistance));
   if (!gear.isConjugate) {
     return { polygon, holes: gear.holes };
+    return { polygon: resize(polygon), holes: gear.holes.map(resize) };
   }
   const reversedForSomeReasonHoles: Vector2d[][] = [];
   gear.holes.forEach((hole) => {
     reversedForSomeReasonHoles.push(hole.reverse());
   });
   return { polygon, holes: reversedForSomeReasonHoles };
+  return {
+    polygon: resize(polygon),
+    holes: reversedForSomeReasonHoles.map(resize),
+  };
   return { polygon: resize(polygon), holes: gear.holes.map(resize) }; //.map((v) => scale(v, 56 / gear.axleDistance));
 };
 
@@ -55,10 +60,14 @@ import { Mesh, Shape, Path, ExtrudeGeometry, MeshBasicMaterial } from "three";
 
 export const polygonToExtrudedMesh = (
   polygonWithHoles: PolygonWithHoles,
+  scaleFactor: number,
   height: number,
 ): Mesh => {
-  const outer = polygonWithHoles.polygon;
-  const holes = polygonWithHoles.holes;
+  const resize = (vertices: Vector2d[]) =>
+    vertices.map((v) => scale(v, scaleFactor));
+
+  const outer = resize(polygonWithHoles.polygon);
+  const holes = polygonWithHoles.holes.map(resize);
   const shape = new Shape();
 
   shape.moveTo(outer[0].x, outer[0].y);
